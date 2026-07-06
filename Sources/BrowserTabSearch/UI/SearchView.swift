@@ -59,6 +59,9 @@ struct SearchView: View {
         if !viewModel.query.isEmpty { return "No matches" }
         if viewModel.isLoading { return "Loading tabs…" }
         if !viewModel.permissionIssues.isEmpty { return "Grant Automation access above to see tabs" }
+        if !viewModel.staleBrowsers.isEmpty {
+            return "Browsers aren't answering — look for a macOS permission prompt. Retrying automatically…"
+        }
         return "No open tabs found"
     }
 }

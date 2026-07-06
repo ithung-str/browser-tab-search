@@ -21,6 +21,30 @@ final class TabStoreTests: XCTestCase {
         XCTAssertEqual(chrome.listCallCount, 0)
     }
 
+    func testRetriesAutomaticallyWhileEmptyAndFailing() async {
+        // Simulates the first-run consent window: the provider times out (the
+        // prompt is blocking osascript) and there is no cached snapshot. The
+        // store must retry by itself and pick the tabs up once access works.
+        let safari = MockProvider(browser: .safari)
+        safari.listError = ScriptError.timedOut
+        let store = TabStore(providers: [safari], openURL: { _ in }, retryDelay: 0.05)
+
+        let gotTabs = expectation(description: "tabs arrive via automatic retry")
+        store.onUpdate = {
+            if !store.tabs.isEmpty { gotTabs.fulfill() }
+        }
+
+        await store.refresh()
+        XCTAssertEqual(store.tabs, [], "nothing yet while the prompt blocks")
+
+        // "User grants the prompt": the provider starts answering.
+        safari.listError = nil
+        safari.tabsToReturn = [tab(.safari, 1, 1, "A", "https://a.com")]
+
+        await fulfillment(of: [gotTabs], timeout: 2)
+        XCTAssertEqual(store.tabs.map(\.title), ["A"])
+    }
+
     func testEmptySuccessFromRunningBrowserKeepsStaleTabs() async {
         let safari = MockProvider(browser: .safari)
         safari.tabsToReturn = [tab(.safari, 1, 1, "A", "https://a.com")]

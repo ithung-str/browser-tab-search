@@ -12,15 +12,19 @@ final class TabStore {
 
     private var byBrowser: [Browser: [Tab]] = [:]
     private var isRefreshing = false
+    private var emptyRetryAttempts = 0
     private let providers: [any TabProvider]
     private let openURL: (URL) -> Void
+    private let retryDelay: TimeInterval
 
     init(
         providers: [any TabProvider],
-        openURL: @escaping (URL) -> Void = { url in _ = NSWorkspace.shared.open(url) }
+        openURL: @escaping (URL) -> Void = { url in _ = NSWorkspace.shared.open(url) },
+        retryDelay: TimeInterval = 10
     ) {
         self.providers = providers
         self.openURL = openURL
+        self.retryDelay = retryDelay
     }
 
     func refresh() async {
@@ -73,7 +77,6 @@ final class TabStore {
         for provider in providers where !provider.isRunning() {
             byBrowser[provider.browser] = []
         }
-        Self.logDiagnostics(diag)
 
         tabs = byBrowser.values.flatMap { $0 }.sorted {
             ($0.browser.rawValue, $0.windowIndex, $0.tabIndex)
@@ -81,6 +84,23 @@ final class TabStore {
         }
         permissionIssues = denied.sorted { $0.rawValue < $1.rawValue }
         staleBrowsers = stale.sorted { $0.rawValue < $1.rawValue }
+
+        // First-run recovery: right after (re)install, the Automation consent
+        // prompts block the scripts until answered — the refresh times out and
+        // there is no previous snapshot to fall back on. Keep retrying quietly
+        // so tabs appear by themselves the moment the user grants access.
+        if tabs.isEmpty, !(denied.isEmpty && stale.isEmpty), emptyRetryAttempts < 8 {
+            emptyRetryAttempts += 1
+            diag.append("  scheduling retry #\(emptyRetryAttempts) in \(Int(retryDelay))s")
+            let delay = retryDelay
+            Task { [weak self] in
+                try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+                await self?.refresh()
+            }
+        } else if !tabs.isEmpty {
+            emptyRetryAttempts = 0
+        }
+        Self.logDiagnostics(diag)
         onUpdate?()
     }
 
@@ -89,8 +109,9 @@ final class TabStore {
     /// so "why is my list empty/stale?" is answerable after the fact.
     private static func logDiagnostics(_ lines: [String]) {
         // Unit tests drive refresh() through MockProviders; keep their fake
-        // outcomes out of the real app's diagnostic trail.
-        guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
+        // outcomes out of the real app's diagnostic trail. (Env-var checks are
+        // toolchain-dependent; the XCTest runtime class is a reliable tell.)
+        guard NSClassFromString("XCTestCase") == nil else { return }
         let path = "/tmp/bts-refresh.log"
         var text = (try? String(contentsOfFile: path, encoding: .utf8)) ?? ""
         if text.count > 200_000 { text = "" }
