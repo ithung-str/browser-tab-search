@@ -1,1 +1,6 @@
-print("BrowserTabSearch — replaced by app bootstrap in Task 9")
+import AppKit
+
+let app = NSApplication.shared
+let delegate = AppDelegate()
+app.delegate = delegate
+app.run()
