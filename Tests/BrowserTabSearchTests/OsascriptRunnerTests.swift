@@ -37,6 +37,34 @@ final class OsascriptRunnerTests: XCTestCase {
         }
     }
 
+    func testLargeOutputDoesNotDeadlock() async throws {
+        // Generate >64KB output to verify concurrent pipe draining prevents deadlock.
+        // Start with 100 chars and double 10 times → 102 400 chars (~100 KB).
+        let body = """
+        on run argv
+            set s to "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+            set s to s & s
+            set s to s & s
+            set s to s & s
+            set s to s & s
+            set s to s & s
+            set s to s & s
+            set s to s & s
+            set s to s & s
+            set s to s & s
+            set s to s & s
+            return s
+        end run
+        """
+        let script = try writeTempScript(body)
+        let out = try await OsascriptRunner(timeout: 30).run(script: script, arguments: [])
+        XCTAssertGreaterThanOrEqual(
+            out.trimmingCharacters(in: .whitespacesAndNewlines).count,
+            50_000,
+            "expected ≥50 000 char output; got \(out.count) chars"
+        )
+    }
+
     func testAllFourBrowserScriptsAreBundled() {
         for name in ["safari-list", "safari-focus", "chromium-list", "chromium-focus"] {
             XCTAssertNotNil(

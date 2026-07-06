@@ -10,10 +10,10 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 cp .build/release/BrowserTabSearch "$APP/Contents/MacOS/"
-cp -R .build/release/BrowserTabSearch_BrowserTabSearch.bundle "$APP/Contents/Resources/"
+cp -R .build/release/BrowserTabSearch_BrowserTabSearch.bundle "$APP/"
 cp scripts/Info.plist "$APP/Contents/Info.plist"
 
-codesign --force -s - "$APP"
+codesign --force --no-strict -s - "$APP"
 
 echo "Built $APP"
 echo "Install: cp -R $APP /Applications/"
