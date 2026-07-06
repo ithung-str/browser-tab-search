@@ -23,18 +23,22 @@ struct SearchView: View {
             } else {
                 ScrollViewReader { proxy in
                     ScrollView {
-                        LazyVStack(spacing: 2) {
-                            ForEach(Array(viewModel.results.enumerated()), id: \.element) { index, tab in
+                        // Plain VStack + a single index-based identity. The previous
+                        // LazyVStack with ForEach(id: \.element) plus an overriding
+                        // .id(index) had two conflicting identity schemes, which
+                        // poisoned the lazy row cache: the list kept the right row
+                        // COUNT but rendered stale row CONTENT as the query changed.
+                        VStack(spacing: 2) {
+                            ForEach(viewModel.results.indices, id: \.self) { index in
                                 TabRow(
-                                    tab: tab,
+                                    tab: viewModel.results[index],
                                     isSelected: index == viewModel.selectedIndex,
-                                    isStale: viewModel.staleBrowsers.contains(tab.browser)
+                                    isStale: viewModel.staleBrowsers.contains(viewModel.results[index].browser)
                                 )
-                                .id(index)
-                                    .onTapGesture {
-                                        viewModel.selectedIndex = index
-                                        viewModel.submit()
-                                    }
+                                .onTapGesture {
+                                    viewModel.selectedIndex = index
+                                    viewModel.submit()
+                                }
                             }
                         }
                         .padding(8)
