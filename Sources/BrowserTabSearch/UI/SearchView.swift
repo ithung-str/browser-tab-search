@@ -25,7 +25,7 @@ struct SearchView: View {
             }
 
             if viewModel.results.isEmpty {
-                Text(viewModel.query.isEmpty ? "No open tabs found" : "No matches")
+                Text(emptyStateText)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -58,6 +58,13 @@ struct SearchView: View {
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .onAppear { searchFocused = true }
         .onChange(of: viewModel.showCount) { _, _ in searchFocused = true }
+    }
+
+    private var emptyStateText: String {
+        if !viewModel.query.isEmpty { return "No matches" }
+        if viewModel.isLoading { return "Loading tabs…" }
+        if !viewModel.permissionIssues.isEmpty { return "Grant Automation access above to see tabs" }
+        return "No open tabs found"
     }
 }
 

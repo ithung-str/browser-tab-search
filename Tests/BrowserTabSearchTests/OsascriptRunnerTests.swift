@@ -26,6 +26,19 @@ final class OsascriptRunnerTests: XCTestCase {
         }
     }
 
+    func testPermissionErrorMessageMapsToPermissionDenied() async throws {
+        // osascript prints this to stderr (exit non-zero) when Automation is denied.
+        let script = try writeTempScript("error \"Not authorized to send Apple events to Google Chrome. (-1743)\"")
+        do {
+            _ = try await OsascriptRunner().run(script: script, arguments: [])
+            XCTFail("expected throw")
+        } catch ScriptError.permissionDenied {
+            // expected
+        } catch {
+            XCTFail("wrong error: \(error)")
+        }
+    }
+
     func testHungScriptTimesOut() async throws {
         let script = try writeTempScript("delay 30")
         let start = Date()

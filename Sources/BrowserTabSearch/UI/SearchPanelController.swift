@@ -23,6 +23,7 @@ final class SearchPanelController {
             self.viewModel.setTabs(self.store.tabs)
             self.viewModel.permissionIssues = self.store.permissionIssues
             self.viewModel.staleBrowsers = self.store.staleBrowsers
+            self.viewModel.isLoading = false
         }
     }
 
@@ -33,6 +34,7 @@ final class SearchPanelController {
     func show() {
         viewModel.query = ""
         viewModel.setTabs(store.tabs)          // instant: last snapshot
+        viewModel.isLoading = store.tabs.isEmpty   // show "Loading…" only when we have nothing cached
         viewModel.showCount += 1               // refocus the text field
         positionPanel()
         // Accessory (menu-bar) apps aren't frontmost, and a non-activating panel

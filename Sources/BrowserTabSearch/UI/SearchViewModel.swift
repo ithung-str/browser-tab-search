@@ -10,6 +10,7 @@ final class SearchViewModel: ObservableObject {
     @Published var permissionIssues: [Browser] = []
     @Published var staleBrowsers: [Browser] = []
     @Published var showCount: Int = 0
+    @Published var isLoading: Bool = false
 
     var onSubmit: (Tab) -> Void = { _ in }
     var onDismiss: () -> Void = {}

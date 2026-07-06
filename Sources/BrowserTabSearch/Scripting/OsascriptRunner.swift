@@ -3,8 +3,22 @@ import Foundation
 struct OsascriptRunner: ScriptRunning {
     var timeout: TimeInterval
 
-    init(timeout: TimeInterval = 5) {
+    /// Default is generous: the very first Apple Event to a browser triggers the
+    /// macOS Automation consent prompt, which blocks osascript until the user
+    /// answers. A short timeout would kill that prompt. Steady-state list/focus
+    /// calls return in well under a second, so this ceiling is only ever reached
+    /// on first-run consent or a genuinely hung browser.
+    init(timeout: TimeInterval = 30) {
         self.timeout = timeout
+    }
+
+    /// osascript's message when Automation permission is missing. -1743 is
+    /// errAEEventNotPermitted; -1744 is errAEEventWouldRequireUserConsent.
+    private static func isPermissionError(_ stderr: String) -> Bool {
+        stderr.contains("-1743")
+            || stderr.contains("-1744")
+            || stderr.lowercased().contains("not allowed to send apple events")
+            || stderr.lowercased().contains("not authorized to send apple events")
     }
 
     func run(script: URL, arguments: [String]) async throws -> String {
@@ -61,7 +75,7 @@ struct OsascriptRunner: ScriptRunning {
                     continuation.resume(throwing: ScriptError.timedOut)
                 } else if proc.terminationStatus == 0 {
                     continuation.resume(returning: out)
-                } else if err.contains("-1743") {
+                } else if Self.isPermissionError(err) {
                     continuation.resume(throwing: ScriptError.permissionDenied)
                 } else {
                     continuation.resume(throwing: ScriptError.failed(err))
