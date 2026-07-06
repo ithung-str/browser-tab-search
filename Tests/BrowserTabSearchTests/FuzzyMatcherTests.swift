@@ -6,11 +6,17 @@ final class FuzzyMatcherTests: XCTestCase {
         Tab(browser: .safari, windowIndex: 1, tabIndex: 1, title: title, url: url)
     }
 
-    func testSubsequenceMatches() {
-        XCTAssertNotNil(FuzzyMatcher.score(query: "grd", candidate: "GitHub Repo Dashboard"))
+    func testSubstringMatches() {
+        XCTAssertNotNil(FuzzyMatcher.score(query: "hub", candidate: "GitHub Repo"))
     }
 
-    func testNonSubsequenceReturnsNil() {
+    func testScatteredLettersDoNotMatch() {
+        // "grd" appears as scattered letters but NOT as a contiguous substring —
+        // this is the loose-matching behaviour we deliberately removed.
+        XCTAssertNil(FuzzyMatcher.score(query: "grd", candidate: "GitHub Repo Dashboard"))
+    }
+
+    func testNonSubstringReturnsNil() {
         XCTAssertNil(FuzzyMatcher.score(query: "xyz", candidate: "GitHub"))
     }
 
@@ -28,18 +34,20 @@ final class FuzzyMatcherTests: XCTestCase {
         XCTAssertGreaterThan(prefix, mid)
     }
 
-    func testWordBoundaryMatchScoresHigherThanInsideWordMatch() {
-        // Greedy matcher takes the first occurrence, so the query must land on a
-        // word boundary in the higher-scoring candidate: "wo" hits the start of
-        // "world" (after a space) vs. mid-word in "twofold".
-        let boundary = FuzzyMatcher.score(query: "wo", candidate: "hello world")!
-        let inside = FuzzyMatcher.score(query: "wo", candidate: "twofold")!
+    func testWordBoundaryScoresHigherThanInsideWordMatch() {
+        let boundary = FuzzyMatcher.score(query: "hub", candidate: "git hub")!   // after a space
+        let inside = FuzzyMatcher.score(query: "hub", candidate: "github")!       // mid-word
         XCTAssertGreaterThan(boundary, inside)
     }
 
     func testEmptyQueryRankReturnsAllTabsInOriginalOrder() {
         let tabs = [tab("A", "https://a.com"), tab("B", "https://b.com")]
         XCTAssertEqual(FuzzyMatcher.rank(query: "", tabs: tabs), tabs)
+    }
+
+    func testWhitespaceOnlyQueryReturnsAllTabs() {
+        let tabs = [tab("A", "https://a.com"), tab("B", "https://b.com")]
+        XCTAssertEqual(FuzzyMatcher.rank(query: "   ", tabs: tabs), tabs)
     }
 
     func testRankDropsNonMatchingTabs() {
@@ -55,33 +63,35 @@ final class FuzzyMatcherTests: XCTestCase {
         XCTAssertEqual(ranked.first, titleHit)
     }
 
+    func testDutchDoesNotMatchScatteredJunk() {
+        // Regression: subsequence matching used to surface tabs whose title/URL
+        // merely contained d-u-t-c-h scattered about (e.g. long Google URLs).
+        let real = tab("Dutch to English Translation", "https://gemini.google.com/app/x")
+        let junk = tab("Website", "https://claude.ai/design/p/fa6450d3")
+        let junk2 = tab("Search results - Google Drive", "https://drive.google.com/drive/u/0/search")
+        let ranked = FuzzyMatcher.rank(query: "dutch", tabs: [junk, junk2, real])
+        XCTAssertEqual(ranked.map(\.title), ["Dutch to English Translation"])
+    }
+
     func testMultiTokenMatchesRegardlessOfOrder() {
         let tabs = [tab("Google Drive", "https://drive.google.com"),
                     tab("GitHub", "https://github.com")]
-        // tokens out of order still match the same tab
         XCTAssertEqual(FuzzyMatcher.rank(query: "drive google", tabs: tabs).map(\.title), ["Google Drive"])
         XCTAssertEqual(FuzzyMatcher.rank(query: "google drive", tabs: tabs).map(\.title), ["Google Drive"])
     }
 
     func testEveryTokenMustMatch() {
         let tabs = [tab("Google Drive", "https://drive.google.com")]
-        // "spreadsheet" matches neither title nor URL → tab is dropped
         XCTAssertTrue(FuzzyMatcher.rank(query: "google spreadsheet", tabs: tabs).isEmpty)
     }
 
     func testTokensCanMatchAcrossTitleAndURL() {
-        // "issues" is only in the title; "github" is only in the URL — both satisfied
-        let tab = tab("Issues · structural/app", "https://github.com/structural/app/issues")
-        XCTAssertEqual(FuzzyMatcher.rank(query: "github issues", tabs: [tab]).count, 1)
+        let t = tab("Issues · structural/app", "https://github.com/structural/app/issues")
+        XCTAssertEqual(FuzzyMatcher.rank(query: "github issues", tabs: [t]).count, 1)
     }
 
     func testMatchingIsDiacriticInsensitive() {
         let tabs = [tab("Café Menu", "https://example.com")]
         XCTAssertEqual(FuzzyMatcher.rank(query: "cafe", tabs: tabs).count, 1)
-    }
-
-    func testWhitespaceOnlyQueryReturnsAllTabs() {
-        let tabs = [tab("A", "https://a.com"), tab("B", "https://b.com")]
-        XCTAssertEqual(FuzzyMatcher.rank(query: "   ", tabs: tabs), tabs)
     }
 }
