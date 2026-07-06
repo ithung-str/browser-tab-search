@@ -24,7 +24,7 @@ Four units with clear boundaries:
 ### 1. App shell & hotkey
 
 - Menu-bar-only app (`LSUIElement` — no Dock icon).
-- Global hotkey registered via the `KeyboardShortcuts` Swift package (user-configurable).
+- Global hotkey registered via the `KeyboardShortcuts` Swift package (default ⌥Space, user-configurable).
 - Hotkey toggles a floating, non-activating `NSPanel` with vibrancy blur, centered on the active screen. Dismissed on Esc, Enter (after action), or focus loss.
 - Panel content is SwiftUI: search field + results list, ↑↓/Enter keyboard navigation.
 
