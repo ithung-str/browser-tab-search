@@ -31,9 +31,9 @@ struct SearchView: View {
                         VStack(spacing: 2) {
                             ForEach(viewModel.results.indices, id: \.self) { index in
                                 TabRow(
-                                    tab: viewModel.results[index],
+                                    row: viewModel.results[index],
                                     isSelected: index == viewModel.selectedIndex,
-                                    isStale: viewModel.staleBrowsers.contains(viewModel.results[index].browser)
+                                    isStale: viewModel.staleBrowsers.contains(viewModel.results[index].tab.browser)
                                 )
                                 .onTapGesture {
                                     viewModel.selectedIndex = index
@@ -63,12 +63,16 @@ struct SearchView: View {
 }
 
 private struct TabRow: View {
-    let tab: Tab
+    let row: ResultRow
     let isSelected: Bool
     let isStale: Bool
 
+    private var tab: Tab { row.tab }
+
     var body: some View {
         HStack(spacing: 10) {
+            FaviconOrGlyph(url: tab.url)
+
             VStack(alignment: .leading, spacing: 2) {
                 Text(tab.title.isEmpty ? tab.url : tab.title)
                     .lineLimit(1)
@@ -78,6 +82,17 @@ private struct TabRow: View {
                     .lineLimit(1)
             }
             Spacer()
+            if row.count > 1 {
+                Text("×\(row.count)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 1)
+                    .background(.quaternary, in: Capsule())
+            }
+            Circle()
+                .fill(tab.browser.dotColor)
+                .frame(width: 7, height: 7)
             Text(tab.browser.appName)
                 .font(.caption2)
                 .foregroundStyle(.tertiary)
@@ -90,6 +105,31 @@ private struct TabRow: View {
         )
         .opacity(isStale ? 0.5 : 1)
         .contentShape(Rectangle())
+    }
+}
+
+private struct FaviconOrGlyph: View {
+    let url: String
+    @State private var favicon: NSImage?
+
+    var body: some View {
+        Group {
+            if let favicon {
+                Image(nsImage: favicon)
+                    .resizable()
+                    .interpolation(.high)
+                    .clipShape(RoundedRectangle(cornerRadius: 4))
+            } else {
+                Image(systemName: TabGlyph.symbol(forURL: url))
+                    .font(.system(size: 13))
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .frame(width: 18, height: 18)
+        .task(id: url) {
+            favicon = await FaviconStore.shared.image(forURL: url)
+        }
     }
 }
 

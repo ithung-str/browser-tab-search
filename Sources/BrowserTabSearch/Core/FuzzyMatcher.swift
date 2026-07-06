@@ -35,10 +35,16 @@ enum FuzzyMatcher {
     /// if EVERY token appears (as a substring) in its title or URL, so word
     /// order doesn't matter ("drive google" finds "Google Drive"). Each token
     /// scores against title and URL, title weighted double, and the per-token
-    /// bests are summed. Ties keep input order.
-    static func rank(query: String, tabs: [Tab]) -> [Tab] {
+    /// bests are summed. `boost` adds a per-tab bonus (e.g. pick history); an
+    /// empty query returns all tabs ordered by boost alone. Ties keep input order.
+    static func rank(query: String, tabs: [Tab], boost: (Tab) -> Int = { _ in 0 }) -> [Tab] {
         let tokens = fold(query).split(whereSeparator: \.isWhitespace).map(String.init)
-        if tokens.isEmpty { return tabs }
+        if tokens.isEmpty {
+            return tabs.enumerated()
+                .map { ($0.element, boost($0.element), $0.offset) }
+                .sorted { ($0.1, -$0.2) > ($1.1, -$1.2) }
+                .map(\.0)
+        }
 
         return tabs.enumerated()
             .compactMap { index, tab -> (Tab, Int, Int)? in
@@ -51,7 +57,7 @@ enum FuzzyMatcher {
                     }
                     total += best
                 }
-                return (tab, total, index)
+                return (tab, total + boost(tab), index)
             }
             .sorted { ($0.1, -$0.2) > ($1.1, -$1.2) }   // score desc, then original order
             .map(\.0)

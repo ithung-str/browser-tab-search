@@ -1,11 +1,18 @@
 import Foundation
 
+/// One row in the results list: a representative tab plus how many identical
+/// (same browser + title + URL) tabs were collapsed into it.
+struct ResultRow: Hashable {
+    let tab: Tab
+    let count: Int
+}
+
 @MainActor
 final class SearchViewModel: ObservableObject {
     @Published var query: String = "" {
         didSet { updateResults() }
     }
-    @Published private(set) var results: [Tab] = []
+    @Published private(set) var results: [ResultRow] = []
     @Published var selectedIndex: Int = 0
     @Published var permissionIssues: [Browser] = []
     @Published var staleBrowsers: [Browser] = []
@@ -16,6 +23,11 @@ final class SearchViewModel: ObservableObject {
     var onDismiss: () -> Void = {}
 
     private var allTabs: [Tab] = []
+    private let pickHistory: PickHistory
+
+    init(pickHistory: PickHistory = PickHistory()) {
+        self.pickHistory = pickHistory
+    }
 
     func setTabs(_ tabs: [Tab]) {
         allTabs = tabs
@@ -29,11 +41,29 @@ final class SearchViewModel: ObservableObject {
 
     func submit() {
         guard results.indices.contains(selectedIndex) else { return }
-        onSubmit(results[selectedIndex])
+        let tab = results[selectedIndex].tab
+        pickHistory.record(tab.url)
+        onSubmit(tab)
     }
 
     private func updateResults() {
-        results = FuzzyMatcher.rank(query: query, tabs: allTabs)
+        let ranked = FuzzyMatcher.rank(query: query, tabs: allTabs) { [pickHistory] tab in
+            pickHistory.boost(for: tab.url)
+        }
+        // Collapse identical tabs (five copies of the same calendar page were
+        // real) into one row with a count; the first (best-ranked) represents.
+        var rows: [ResultRow] = []
+        var rowIndexByKey: [String: Int] = [:]
+        for tab in ranked {
+            let key = "\(tab.browser.rawValue)|\(tab.title)|\(tab.url)"
+            if let index = rowIndexByKey[key] {
+                rows[index] = ResultRow(tab: rows[index].tab, count: rows[index].count + 1)
+            } else {
+                rowIndexByKey[key] = rows.count
+                rows.append(ResultRow(tab: tab, count: 1))
+            }
+        }
+        results = rows
         selectedIndex = 0
     }
 }
