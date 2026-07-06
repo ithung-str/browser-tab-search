@@ -54,4 +54,34 @@ final class FuzzyMatcherTests: XCTestCase {
         let ranked = FuzzyMatcher.rank(query: "amsterdam", tabs: [urlHit, titleHit])
         XCTAssertEqual(ranked.first, titleHit)
     }
+
+    func testMultiTokenMatchesRegardlessOfOrder() {
+        let tabs = [tab("Google Drive", "https://drive.google.com"),
+                    tab("GitHub", "https://github.com")]
+        // tokens out of order still match the same tab
+        XCTAssertEqual(FuzzyMatcher.rank(query: "drive google", tabs: tabs).map(\.title), ["Google Drive"])
+        XCTAssertEqual(FuzzyMatcher.rank(query: "google drive", tabs: tabs).map(\.title), ["Google Drive"])
+    }
+
+    func testEveryTokenMustMatch() {
+        let tabs = [tab("Google Drive", "https://drive.google.com")]
+        // "spreadsheet" matches neither title nor URL → tab is dropped
+        XCTAssertTrue(FuzzyMatcher.rank(query: "google spreadsheet", tabs: tabs).isEmpty)
+    }
+
+    func testTokensCanMatchAcrossTitleAndURL() {
+        // "issues" is only in the title; "github" is only in the URL — both satisfied
+        let tab = tab("Issues · structural/app", "https://github.com/structural/app/issues")
+        XCTAssertEqual(FuzzyMatcher.rank(query: "github issues", tabs: [tab]).count, 1)
+    }
+
+    func testMatchingIsDiacriticInsensitive() {
+        let tabs = [tab("Café Menu", "https://example.com")]
+        XCTAssertEqual(FuzzyMatcher.rank(query: "cafe", tabs: tabs).count, 1)
+    }
+
+    func testWhitespaceOnlyQueryReturnsAllTabs() {
+        let tabs = [tab("A", "https://a.com"), tab("B", "https://b.com")]
+        XCTAssertEqual(FuzzyMatcher.rank(query: "   ", tabs: tabs), tabs)
+    }
 }

@@ -35,6 +35,10 @@ final class SearchPanelController {
         viewModel.setTabs(store.tabs)          // instant: last snapshot
         viewModel.showCount += 1               // refocus the text field
         positionPanel()
+        // Accessory (menu-bar) apps aren't frontmost, and a non-activating panel
+        // won't bring us forward — without this, keystrokes never reach the search
+        // field. Activate explicitly so typing works, Spotlight-style.
+        NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)
         Task { await store.refresh() }         // revalidate in background
     }

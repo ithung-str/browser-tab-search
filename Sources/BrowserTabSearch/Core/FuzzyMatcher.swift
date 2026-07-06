@@ -1,3 +1,5 @@
+import Foundation
+
 enum FuzzyMatcher {
     /// Case-insensitive subsequence match. nil = no match; higher = better.
     /// Bonuses: match at string start, match at word boundary, consecutive matches.
@@ -27,17 +29,36 @@ enum FuzzyMatcher {
         return total
     }
 
-    /// Filters to matching tabs, best first. Title matches count double.
+    /// Filters to matching tabs, best first.
+    ///
+    /// The query is split into whitespace-separated tokens; a tab matches only
+    /// if EVERY token matches (as a subsequence) its title or URL, so word order
+    /// doesn't matter ("drive google" finds "Google Drive"). Each token scores
+    /// against title and URL, title weighted double, and the per-token bests are
+    /// summed. Matching is diacritic- and case-insensitive. Ties keep input order.
     static func rank(query: String, tabs: [Tab]) -> [Tab] {
-        if query.isEmpty { return tabs }
-        return tabs
-            .compactMap { tab -> (Tab, Int)? in
-                let titleScore = score(query: query, candidate: tab.title).map { $0 * 2 }
-                let urlScore = score(query: query, candidate: tab.url)
-                guard let best = [titleScore, urlScore].compactMap({ $0 }).max() else { return nil }
-                return (tab, best)
+        let tokens = query
+            .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+            .split(whereSeparator: \.isWhitespace)
+            .map(String.init)
+        if tokens.isEmpty { return tabs }
+
+        return tabs.enumerated()
+            .compactMap { index, tab -> (Tab, Int, Int)? in
+                let title = tab.title.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+                let url = tab.url.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+                var total = 0
+                for token in tokens {
+                    let titleScore = score(query: token, candidate: title).map { $0 * 2 }
+                    let urlScore = score(query: token, candidate: url)
+                    guard let best = [titleScore, urlScore].compactMap({ $0 }).max() else {
+                        return nil   // this token matched neither field → tab is out
+                    }
+                    total += best
+                }
+                return (tab, total, index)
             }
-            .sorted { $0.1 > $1.1 }
+            .sorted { ($0.1, -$0.2) > ($1.1, -$1.2) }   // score desc, then original order
             .map(\.0)
     }
 }
