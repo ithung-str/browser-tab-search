@@ -11,6 +11,7 @@ final class TabStore {
     var onUpdate: (() -> Void)?
 
     private var byBrowser: [Browser: [Tab]] = [:]
+    private var isRefreshing = false
     private let providers: [any TabProvider]
     private let openURL: (URL) -> Void
 
@@ -23,8 +24,15 @@ final class TabStore {
     }
 
     func refresh() async {
+        // A second show() while the previous refresh is still in flight would
+        // interleave slice updates; the in-flight one delivers via onUpdate anyway.
+        if isRefreshing { return }
+        isRefreshing = true
+        defer { isRefreshing = false }
+
         var denied: [Browser] = []
         var stale: [Browser] = []
+        var diag: [String] = ["refresh @ \(Date())"]
 
         await withTaskGroup(of: (Browser, Result<[Tab], Error>).self) { group in
             for provider in providers where provider.isRunning() {
@@ -39,8 +47,19 @@ final class TabStore {
             for await (browser, result) in group {
                 switch result {
                 case .success(let fresh):
-                    byBrowser[browser] = fresh
+                    let previous = byBrowser[browser] ?? []
+                    if fresh.isEmpty && !previous.isEmpty {
+                        // A running browser that had tabs and suddenly reports zero
+                        // is far more likely a transient scripting hiccup than the
+                        // user closing every window — keep serving the old slice.
+                        stale.append(browser)
+                        diag.append("  \(browser.rawValue): OK but EMPTY — kept \(previous.count) stale tabs")
+                    } else {
+                        byBrowser[browser] = fresh
+                        diag.append("  \(browser.rawValue): OK \(fresh.count) tabs")
+                    }
                 case .failure(let error):
+                    diag.append("  \(browser.rawValue): FAIL \(String(describing: error))")
                     if (error as? ScriptError) == .permissionDenied {
                         denied.append(browser)
                     } else {
@@ -53,6 +72,7 @@ final class TabStore {
         for provider in providers where !provider.isRunning() {
             byBrowser[provider.browser] = []
         }
+        Self.logDiagnostics(diag)
 
         tabs = byBrowser.values.flatMap { $0 }.sorted {
             ($0.browser.rawValue, $0.windowIndex, $0.tabIndex)
@@ -61,6 +81,17 @@ final class TabStore {
         permissionIssues = denied.sorted { $0.rawValue < $1.rawValue }
         staleBrowsers = stale.sorted { $0.rawValue < $1.rawValue }
         onUpdate?()
+    }
+
+    /// Always-on lightweight diagnostics for a personal tool: every refresh
+    /// appends its per-browser outcome to /tmp/bts-refresh.log (self-truncating),
+    /// so "why is my list empty/stale?" is answerable after the fact.
+    private static func logDiagnostics(_ lines: [String]) {
+        let path = "/tmp/bts-refresh.log"
+        var text = (try? String(contentsOfFile: path, encoding: .utf8)) ?? ""
+        if text.count > 200_000 { text = "" }
+        text += lines.joined(separator: "\n") + "\n"
+        try? text.write(toFile: path, atomically: true, encoding: .utf8)
     }
 
     /// Re-lists the browser first so a tab that moved since the snapshot is

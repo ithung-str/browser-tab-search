@@ -21,6 +21,19 @@ final class TabStoreTests: XCTestCase {
         XCTAssertEqual(chrome.listCallCount, 0)
     }
 
+    func testEmptySuccessFromRunningBrowserKeepsStaleTabs() async {
+        let safari = MockProvider(browser: .safari)
+        safari.tabsToReturn = [tab(.safari, 1, 1, "A", "https://a.com")]
+        let store = TabStore(providers: [safari], openURL: { _ in })
+        await store.refresh()
+
+        safari.tabsToReturn = []   // still running, suddenly reports zero tabs
+        await store.refresh()
+
+        XCTAssertEqual(store.tabs.map(\.title), ["A"], "suspicious empty listing must not wipe the snapshot")
+        XCTAssertEqual(store.staleBrowsers, [.safari])
+    }
+
     func testRefreshKeepsStaleTabsWhenProviderFails() async {
         let safari = MockProvider(browser: .safari)
         safari.tabsToReturn = [tab(.safari, 1, 1, "A", "https://a.com")]
