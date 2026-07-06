@@ -32,7 +32,8 @@ final class TabStore {
 
         var denied: [Browser] = []
         var stale: [Browser] = []
-        var diag: [String] = ["refresh @ \(Date())"]
+        let running = providers.filter { $0.isRunning() }.map(\.browser.rawValue)
+        var diag: [String] = ["refresh @ \(Date()) running=\(running)"]
 
         await withTaskGroup(of: (Browser, Result<[Tab], Error>).self) { group in
             for provider in providers where provider.isRunning() {
@@ -87,6 +88,9 @@ final class TabStore {
     /// appends its per-browser outcome to /tmp/bts-refresh.log (self-truncating),
     /// so "why is my list empty/stale?" is answerable after the fact.
     private static func logDiagnostics(_ lines: [String]) {
+        // Unit tests drive refresh() through MockProviders; keep their fake
+        // outcomes out of the real app's diagnostic trail.
+        guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
         let path = "/tmp/bts-refresh.log"
         var text = (try? String(contentsOfFile: path, encoding: .utf8)) ?? ""
         if text.count > 200_000 { text = "" }
