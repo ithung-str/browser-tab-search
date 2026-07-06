@@ -3,19 +3,11 @@ import AppKit
 
 struct SearchView: View {
     @ObservedObject var viewModel: SearchViewModel
-    @FocusState private var searchFocused: Bool
 
     var body: some View {
         VStack(spacing: 0) {
-            TextField("Search tabs…", text: $viewModel.query)
-                .textFieldStyle(.plain)
-                .font(.system(size: 22, weight: .regular))
+            SearchField(viewModel: viewModel)
                 .padding(16)
-                .focused($searchFocused)
-                .onSubmit { viewModel.submit() }
-                .onKeyPress(.downArrow) { viewModel.moveSelection(by: 1); return .handled }
-                .onKeyPress(.upArrow) { viewModel.moveSelection(by: -1); return .handled }
-                .onKeyPress(.escape) { viewModel.onDismiss(); return .handled }
 
             Divider()
 
@@ -56,8 +48,6 @@ struct SearchView: View {
         .frame(width: 640, height: 420)
         .background(VisualEffectView())
         .clipShape(RoundedRectangle(cornerRadius: 12))
-        .onAppear { searchFocused = true }
-        .onChange(of: viewModel.showCount) { _, _ in searchFocused = true }
     }
 
     private var emptyStateText: String {
