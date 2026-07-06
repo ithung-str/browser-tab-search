@@ -21,6 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             ChromiumProvider(browser: .brave),
             ChromiumProvider(browser: .edge),
             ChromiumProvider(browser: .arc),
+            DiaProvider(),
         ])
         panelController = SearchPanelController(store: store)
 

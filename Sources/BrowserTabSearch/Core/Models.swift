@@ -1,5 +1,5 @@
 enum Browser: String, CaseIterable, Sendable {
-    case safari, chrome, brave, edge, arc
+    case safari, chrome, brave, edge, arc, dia
 
     var appName: String {
         switch self {
@@ -8,6 +8,7 @@ enum Browser: String, CaseIterable, Sendable {
         case .brave: "Brave Browser"
         case .edge: "Microsoft Edge"
         case .arc: "Arc"
+        case .dia: "Dia"
         }
     }
 
@@ -18,6 +19,7 @@ enum Browser: String, CaseIterable, Sendable {
         case .brave: "com.brave.Browser"
         case .edge: "com.microsoft.edgemac"
         case .arc: "company.thebrowser.Browser"
+        case .dia: "company.thebrowser.dia"
         }
     }
 }

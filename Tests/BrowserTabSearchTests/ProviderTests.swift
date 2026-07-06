@@ -43,6 +43,26 @@ final class ProviderTests: XCTestCase {
         XCTAssertEqual(runner.invocations.first?.arguments, ["Google Chrome", "3", "7"])
     }
 
+    func testDiaListRunsDiaListScriptAndParses() async throws {
+        let runner = MockRunner()
+        runner.result = .success("1\(fs)3\(fs)Slack\(fs)https://app.slack.com\n")
+        let provider = DiaProvider(runner: runner)
+        let tabs = try await provider.listTabs()
+        XCTAssertEqual(runner.invocations.first?.script, "dia-list")
+        XCTAssertEqual(runner.invocations.first?.arguments, [])
+        XCTAssertEqual(tabs, [Tab(browser: .dia, windowIndex: 1, tabIndex: 3,
+                                  title: "Slack", url: "https://app.slack.com")])
+    }
+
+    func testDiaFocusPassesWindowAndTabIndex() async throws {
+        let runner = MockRunner()
+        let provider = DiaProvider(runner: runner)
+        let tab = Tab(browser: .dia, windowIndex: 1, tabIndex: 4, title: "", url: "")
+        try await provider.focus(tab)
+        XCTAssertEqual(runner.invocations.first?.script, "dia-focus")
+        XCTAssertEqual(runner.invocations.first?.arguments, ["1", "4"])
+    }
+
     func testPermissionErrorPropagates() async {
         let runner = MockRunner()
         runner.result = .failure(ScriptError.permissionDenied)
