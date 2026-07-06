@@ -10,7 +10,12 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 cp .build/release/BrowserTabSearch "$APP/Contents/MacOS/"
-cp -R .build/release/BrowserTabSearch_BrowserTabSearch.bundle "$APP/"
+# SPM resource bundles resolve from Bundle.main.bundleURL (the .app root) —
+# copy ALL of them: ours AND dependencies' (KeyboardShortcuts has one; without
+# it the shortcut recorder crashes on machines without our .build directory).
+for bundle in .build/release/*.bundle; do
+  cp -R "$bundle" "$APP/"
+done
 cp scripts/Info.plist "$APP/Contents/Info.plist"
 
 codesign --force --no-strict -s - "$APP"
