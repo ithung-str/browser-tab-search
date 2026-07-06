@@ -35,9 +35,13 @@ enum FuzzyMatcher {
     /// if EVERY token appears (as a substring) in its title or URL, so word
     /// order doesn't matter ("drive google" finds "Google Drive"). Each token
     /// scores against title and URL, title weighted double, and the per-token
-    /// bests are summed. `boost` adds a per-tab bonus (e.g. pick history); an
-    /// empty query returns all tabs ordered by boost alone. Ties keep input order.
-    static func rank(query: String, tabs: [Tab], boost: (Tab) -> Int = { _ in 0 }) -> [Tab] {
+    /// bests are summed. `auxiliaryText` adds invisible searchable words per tab
+    /// (e.g. "call" for call tabs); `boost` adds a per-tab bonus (e.g. pick
+    /// history); an empty query returns all tabs ordered by boost alone.
+    /// Ties keep input order.
+    static func rank(query: String, tabs: [Tab],
+                     auxiliaryText: (Tab) -> String = { _ in "" },
+                     boost: (Tab) -> Int = { _ in 0 }) -> [Tab] {
         let tokens = fold(query).split(whereSeparator: \.isWhitespace).map(String.init)
         if tokens.isEmpty {
             return tabs.enumerated()
@@ -48,12 +52,14 @@ enum FuzzyMatcher {
 
         return tabs.enumerated()
             .compactMap { index, tab -> (Tab, Int, Int)? in
+                let aux = auxiliaryText(tab)
                 var total = 0
                 for token in tokens {
                     let titleScore = score(query: token, candidate: tab.title).map { $0 * 2 }
                     let urlScore = score(query: token, candidate: tab.url)
-                    guard let best = [titleScore, urlScore].compactMap({ $0 }).max() else {
-                        return nil   // token in neither field → tab is out
+                    let auxScore = aux.isEmpty ? nil : score(query: token, candidate: aux)
+                    guard let best = [titleScore, urlScore, auxScore].compactMap({ $0 }).max() else {
+                        return nil   // token in no field → tab is out
                     }
                     total += best
                 }

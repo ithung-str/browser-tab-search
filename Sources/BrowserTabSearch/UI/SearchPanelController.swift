@@ -32,6 +32,7 @@ final class SearchPanelController {
     }
 
     func show() {
+        viewModel.micActive = MicMonitor.isMicInUse()
         viewModel.query = ""
         viewModel.setTabs(store.tabs)          // instant: last snapshot
         viewModel.isLoading = store.tabs.isEmpty   // show "Loading…" only when we have nothing cached

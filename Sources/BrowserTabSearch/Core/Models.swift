@@ -1,5 +1,7 @@
 enum Browser: String, CaseIterable, Sendable {
     case safari, chrome, brave, edge, arc, dia, firefox
+    /// Synthetic rows for desktop call apps (Teams/Zoom/FaceTime), not a real browser.
+    case app
 
     var appName: String {
         switch self {
@@ -10,6 +12,7 @@ enum Browser: String, CaseIterable, Sendable {
         case .arc: "Arc"
         case .dia: "Dia"
         case .firefox: "Firefox"
+        case .app: "App"
         }
     }
 
@@ -22,6 +25,7 @@ enum Browser: String, CaseIterable, Sendable {
         case .arc: "company.thebrowser.Browser"
         case .dia: "company.thebrowser.dia"
         case .firefox: "org.mozilla.firefox"
+        case .app: ""   // CallAppProvider carries per-row bundle ids in the URL
         }
     }
 }

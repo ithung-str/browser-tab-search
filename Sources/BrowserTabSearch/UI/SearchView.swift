@@ -33,7 +33,8 @@ struct SearchView: View {
                                 TabRow(
                                     row: viewModel.results[index],
                                     isSelected: index == viewModel.selectedIndex,
-                                    isStale: viewModel.staleBrowsers.contains(viewModel.results[index].tab.browser)
+                                    isStale: viewModel.staleBrowsers.contains(viewModel.results[index].tab.browser),
+                                    micActive: viewModel.micActive
                                 )
                                 .onTapGesture {
                                     viewModel.selectedIndex = index
@@ -66,6 +67,7 @@ private struct TabRow: View {
     let row: ResultRow
     let isSelected: Bool
     let isStale: Bool
+    let micActive: Bool
 
     private var tab: Tab { row.tab }
 
@@ -82,6 +84,17 @@ private struct TabRow: View {
                     .lineLimit(1)
             }
             Spacer()
+            if CallDetector.isCall(tab.url) {
+                HStack(spacing: 3) {
+                    Image(systemName: "video.fill")
+                    Text(micActive ? "live" : "call")
+                }
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(.green)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+                .background(.green.opacity(0.15), in: Capsule())
+            }
             if row.count > 1 {
                 Text("×\(row.count)")
                     .font(.caption)

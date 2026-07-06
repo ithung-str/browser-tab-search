@@ -18,6 +18,9 @@ final class SearchViewModel: ObservableObject {
     @Published var staleBrowsers: [Browser] = []
     @Published var showCount: Int = 0
     @Published var isLoading: Bool = false
+    @Published var micActive: Bool = false {
+        didSet { if micActive != oldValue { updateResults() } }
+    }
 
     var onSubmit: (Tab) -> Void = { _ in }
     var onDismiss: () -> Void = {}
@@ -47,9 +50,24 @@ final class SearchViewModel: ObservableObject {
     }
 
     private func updateResults() {
-        let ranked = FuzzyMatcher.rank(query: query, tabs: allTabs) { [pickHistory] tab in
-            pickHistory.boost(for: tab.url)
-        }
+        let micActive = self.micActive
+        let ranked = FuzzyMatcher.rank(
+            query: query,
+            tabs: allTabs,
+            auxiliaryText: { tab in
+                CallDetector.isCall(tab.url) ? "call meeting live" : ""
+            },
+            boost: { [pickHistory] tab in
+                var total = pickHistory.boost(for: tab.url)
+                if CallDetector.isCall(tab.url) {
+                    // Joined-call browser tabs always float to the top. Desktop
+                    // call apps (Teams idles in many menu bars all day) only
+                    // float while something is actually capturing the mic.
+                    if tab.browser != .app || micActive { total += 400 }
+                }
+                return total
+            }
+        )
         // Collapse identical tabs (five copies of the same calendar page were
         // real) into one row with a count; the first (best-ranked) represents.
         var rows: [ResultRow] = []

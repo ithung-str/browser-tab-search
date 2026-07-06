@@ -7,6 +7,7 @@ enum TabGlyph {
         let lower = urlString.lowercased()
         let host = URL(string: urlString)?.host?.lowercased() ?? lower
 
+        if lower.hasPrefix("app://") { return "video.fill" }   // desktop call apps
         if host.contains("meet.google") { return "video.fill" }
         if host.contains("calendar.google") { return "calendar" }
         if host.contains("mail.google") || host.hasPrefix("mail.") { return "envelope.fill" }
@@ -40,6 +41,7 @@ extension Browser {
         case .arc: .pink
         case .dia: .purple
         case .firefox: .red
+        case .app: .green
         }
     }
 }
