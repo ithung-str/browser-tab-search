@@ -62,6 +62,9 @@ struct SearchField: NSViewRepresentable {
             case #selector(NSResponder.moveUp(_:)):
                 viewModel.moveSelection(by: -1); return true
             case #selector(NSResponder.insertNewline(_:)):
+                // Plain Return: focus the selection, or web-search on no match.
+                // Cmd+Return is caught by SearchPanel's key monitor (an unbound
+                // Cmd+key combo never reaches the field editor as insertNewline).
                 viewModel.submit(); return true
             case #selector(NSResponder.cancelOperation(_:)):
                 viewModel.onDismiss(); return true

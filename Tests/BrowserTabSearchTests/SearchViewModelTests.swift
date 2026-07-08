@@ -72,6 +72,58 @@ final class SearchViewModelTests: XCTestCase {
         XCTAssertNil(submitted)
     }
 
+    func testSubmitWithNoMatchesRunsWebSearch() {
+        let vm = makeVM()
+        vm.setTabs([tab("Alpha")])
+        vm.query = "zzz"   // matches nothing
+        var searched: String?
+        var submitted: Tab?
+        vm.onSearch = { searched = $0 }
+        vm.onSubmit = { submitted = $0 }
+        vm.submit()
+        XCTAssertEqual(searched, "zzz")
+        XCTAssertNil(submitted, "with no tab match, Return searches the web instead of focusing a tab")
+    }
+
+    func testSubmitWithMatchFocusesTabNotWebSearch() {
+        let vm = makeVM()
+        vm.setTabs([tab("Alpha")])
+        vm.query = "alp"
+        var searched: String?
+        vm.onSearch = { searched = $0 }
+        vm.submit()
+        XCTAssertNil(searched, "a matching tab must not trigger a web search on plain Return")
+    }
+
+    func testSubmitWebSearchSearchesEvenWithMatches() {
+        let vm = makeVM()
+        vm.setTabs([tab("Alpha")])
+        vm.query = "alp"   // Alpha matches
+        var searched: String?
+        var submitted: Tab?
+        vm.onSearch = { searched = $0 }
+        vm.onSubmit = { submitted = $0 }
+        vm.submitWebSearch()
+        XCTAssertEqual(searched, "alp", "Cmd+Return always web-searches the query")
+        XCTAssertNil(submitted)
+    }
+
+    func testShowWebSearchRowOnlyWhenQueryTypedAndNoMatches() {
+        let vm = makeVM()
+        vm.setTabs([tab("Alpha")])
+
+        XCTAssertFalse(vm.showWebSearchRow, "empty query: no web-search row")
+
+        vm.query = "alp"
+        XCTAssertFalse(vm.showWebSearchRow, "query matches a tab: no web-search row")
+
+        vm.query = "zzz"
+        XCTAssertTrue(vm.showWebSearchRow, "query with no matches: offer the web-search row")
+
+        vm.isLoading = true
+        XCTAssertFalse(vm.showWebSearchRow, "while loading: wait before offering search")
+    }
+
     func testIdenticalTabsCollapseIntoOneRowWithCount() {
         let vm = makeVM()
         // Same page open five times across windows (the real calendar case),

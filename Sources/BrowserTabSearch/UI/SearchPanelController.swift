@@ -6,6 +6,7 @@ final class SearchPanelController {
     private let panel: SearchPanel
     private let store: TabStore
     private let viewModel = SearchViewModel()
+    private var keyMonitor: Any?
 
     init(store: TabStore) {
         self.store = store
@@ -17,6 +18,10 @@ final class SearchPanelController {
             self.hide()
             Task { await self.store.focus(tab) }
         }
+        viewModel.onSearch = { [weak self] query in
+            self?.hide()
+            NSWorkspace.shared.open(WebSearch.url(for: query))
+        }
         viewModel.onDismiss = { [weak self] in self?.hide() }
         store.onUpdate = { [weak self] in
             guard let self else { return }
@@ -25,6 +30,22 @@ final class SearchPanelController {
             self.viewModel.staleBrowsers = self.store.staleBrowsers
             self.viewModel.isLoading = false
         }
+
+        // Cmd+Return → always web-search. An unbound Cmd+key combo never reaches
+        // the field editor as insertNewline:, so catch it before dispatch.
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self, self.panel.isKeyWindow else { return event }
+            let isReturn = event.keyCode == 36 || event.keyCode == 76   // Return, numpad Enter
+            if isReturn && event.modifierFlags.contains(.command) {
+                self.viewModel.submitWebSearch()
+                return nil   // consume; don't also insert a newline
+            }
+            return event
+        }
+    }
+
+    deinit {
+        if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
     }
 
     func toggle() {
