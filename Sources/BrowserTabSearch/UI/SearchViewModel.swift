@@ -23,7 +23,16 @@ final class SearchViewModel: ObservableObject {
     }
 
     var onSubmit: (Tab) -> Void = { _ in }
+    var onSearch: (String) -> Void = { _ in }
     var onDismiss: () -> Void = {}
+
+    /// Offer a "search the web" row when the user has typed something that
+    /// matches no open tab (and we're not still loading the first snapshot).
+    var showWebSearchRow: Bool {
+        results.isEmpty
+            && !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && !isLoading
+    }
 
     private var allTabs: [Tab] = []
     private let pickHistory: PickHistory
@@ -43,10 +52,19 @@ final class SearchViewModel: ObservableObject {
     }
 
     func submit() {
-        guard results.indices.contains(selectedIndex) else { return }
-        let tab = results[selectedIndex].tab
-        pickHistory.record(tab.url)
-        onSubmit(tab)
+        if results.indices.contains(selectedIndex) {
+            let tab = results[selectedIndex].tab
+            pickHistory.record(tab.url)
+            onSubmit(tab)
+        } else if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            // Nothing to focus, but the user typed something — search the web.
+            onSearch(query)
+        }
+    }
+
+    /// Cmd+Return: always search the web for the current query, even when tabs match.
+    func submitWebSearch() {
+        onSearch(query)
     }
 
     private func updateResults() {

@@ -17,9 +17,15 @@ struct SearchView: View {
             }
 
             if viewModel.results.isEmpty {
-                Text(emptyStateText)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                if viewModel.showWebSearchRow {
+                    WebSearchRow(query: viewModel.query) { viewModel.submit() }
+                        .padding(8)
+                    Spacer(minLength: 0)
+                } else {
+                    Text(emptyStateText)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
             } else {
                 ScrollViewReader { proxy in
                     ScrollView {
@@ -121,6 +127,38 @@ private struct TabRow: View {
         )
         .opacity(isStale ? 0.5 : 1)
         .contentShape(Rectangle())
+    }
+}
+
+private struct WebSearchRow: View {
+    let query: String
+    let action: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 13))
+                .foregroundStyle(.secondary)
+                .frame(width: 18, height: 18)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Search the web for “\(query)”")
+                    .lineLimit(1)
+                Text("Opens in your default browser")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Spacer()
+            Text("↩")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(Color.accentColor.opacity(0.25), in: RoundedRectangle(cornerRadius: 6))
+        .contentShape(Rectangle())
+        .onTapGesture(perform: action)
     }
 }
 
