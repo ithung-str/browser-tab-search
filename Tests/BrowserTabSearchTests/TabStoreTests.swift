@@ -98,6 +98,22 @@ final class TabStoreTests: XCTestCase {
         XCTAssertEqual(store.tabs, [])
     }
 
+    func testFreshlyFetchedTabsSurviveTransientNotRunning() async {
+        // Repro for "no tabs on another screen": NSRunningApplication can briefly
+        // report a running browser as not-running (around Space/display switches).
+        // The post-fetch cleanup must not discard tabs we just successfully listed —
+        // otherwise the whole panel goes empty while the diagnostics say "OK N tabs".
+        let safari = MockProvider(browser: .safari)
+        safari.tabsToReturn = [tab(.safari, 1, 1, "A", "https://a.com")]
+        safari.stopsAfterListing = true
+        let store = TabStore(providers: [safari], openURL: { _ in })
+
+        await store.refresh()
+
+        XCTAssertEqual(store.tabs.map(\.title), ["A"],
+                       "a browser we just listed must not be wiped by a flaky isRunning() recheck")
+    }
+
     func testPermissionDeniedIsSurfaced() async {
         let chrome = MockProvider(browser: .chrome)
         chrome.listError = ScriptError.permissionDenied

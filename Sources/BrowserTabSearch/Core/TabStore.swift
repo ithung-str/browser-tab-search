@@ -36,11 +36,17 @@ final class TabStore {
 
         var denied: [Browser] = []
         var stale: [Browser] = []
-        let running = providers.filter { $0.isRunning() }.map(\.browser.rawValue)
-        var diag: [String] = ["refresh @ \(Date()) running=\(running)"]
+        // Snapshot the running set ONCE and reuse it for both the fetch and the
+        // cleanup below. isRunning() (NSRunningApplication) can momentarily report
+        // a live browser as not-running around Space/display switches; re-checking
+        // it after the fetch let the cleanup wipe tabs we'd just successfully
+        // listed — the whole panel would go empty while diagnostics said "OK N tabs".
+        let runningProviders = providers.filter { $0.isRunning() }
+        let runningBrowsers = Set(runningProviders.map(\.browser))
+        var diag: [String] = ["refresh @ \(Date()) running=\(runningProviders.map(\.browser.rawValue))"]
 
         await withTaskGroup(of: (Browser, Result<[Tab], Error>).self) { group in
-            for provider in providers where provider.isRunning() {
+            for provider in runningProviders {
                 group.addTask {
                     do {
                         return (provider.browser, .success(try await provider.listTabs()))
@@ -74,7 +80,7 @@ final class TabStore {
             }
         }
 
-        for provider in providers where !provider.isRunning() {
+        for provider in providers where !runningBrowsers.contains(provider.browser) {
             byBrowser[provider.browser] = []
         }
 
@@ -82,6 +88,7 @@ final class TabStore {
             ($0.browser.rawValue, $0.windowIndex, $0.tabIndex)
                 < ($1.browser.rawValue, $1.windowIndex, $1.tabIndex)
         }
+        diag.append("  => \(tabs.count) tabs total")
         permissionIssues = denied.sorted { $0.rawValue < $1.rawValue }
         staleBrowsers = stale.sorted { $0.rawValue < $1.rawValue }
 

@@ -20,9 +20,18 @@ final class MockProvider: TabProvider, @unchecked Sendable {
     private(set) var focused: [Tab] = []
     private(set) var listCallCount = 0
 
+    /// Models the real flakiness of `NSRunningApplication`: a live browser that
+    /// momentarily reports as not-running once we've already listed its tabs
+    /// (e.g. around a Space/display switch). When set, isRunning() is true until
+    /// the first listTabs() completes, then false.
+    var stopsAfterListing = false
+
     init(browser: Browser) { self.browser = browser }
 
-    func isRunning() -> Bool { running }
+    func isRunning() -> Bool {
+        if stopsAfterListing { return running && listCallCount == 0 }
+        return running
+    }
 
     func listTabs() async throws -> [Tab] {
         listCallCount += 1
